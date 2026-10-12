@@ -13,5 +13,5 @@ export const environment = {
     appId: 'REDACTED_FIREBASE_APP_ID'
   },
   // Continue URL Firebase redirects to after a password-reset email link; must match the deployed app.
-  passwordResetContinueUrl: 'https://iphernandez.github.io/sendMessageOnWhatsApp/#/restablecer-contrasena'
+  passwordResetContinueUrl: 'https://iphernandez.github.io/ffch_web_portal/#/restablecer-contrasena'
 };
