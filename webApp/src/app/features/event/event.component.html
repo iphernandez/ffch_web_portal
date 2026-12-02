@@ -74,6 +74,9 @@
         <button type="submit" [disabled]="submitting() || !playerId">Enviar inscripción</button>
       </form>
     }
+    @if (statusMessage()) {
+      <p class="status">{{ statusMessage() }}</p>
+    }
   </section>
 
   <section>
@@ -125,26 +128,41 @@
       <p class="hint">Todavía nadie ha confirmado asistencia.</p>
     }
 
+    @if (attendeesMessage()) {
+      <p class="status">{{ attendeesMessage() }}</p>
+    }
+
     @if (isAdmin) {
       <form class="event-form guest-form" (ngSubmit)="addGuest()">
         <label>
-          Agregar invitado (sin cuenta ni jugador)
+          Agregar invitado (sin cuenta)
           <input
             type="text"
             name="guestName"
             placeholder="Nombre"
             [maxlength]="guestNameMaxLength"
             [(ngModel)]="guestName"
-            required
           />
         </label>
-        <button type="submit" [disabled]="!guestName.trim()">Agregar</button>
-        <p class="hint">Solo aparece en la lista de asistentes; no cuenta para el TDP ni para los cupos.</p>
+        <label>
+          Es el jugador (opcional)
+          <select name="guestPlayerId" [(ngModel)]="guestPlayerId">
+            <option value="">Ninguno</option>
+            @for (player of availablePlayers(); track player.id) {
+              <option [value]="player.id">{{ player.galactico }}</option>
+            }
+          </select>
+        </label>
+        <button type="submit" [disabled]="!guestName.trim() && !guestPlayerId">Agregar</button>
+        <p class="hint">
+          Sin jugador, solo aparece en la lista de asistentes. Con jugador, cuenta para el TDP; el nombre es opcional.
+        </p>
+        @if (guestMessage()) {
+          <p class="status">{{ guestMessage() }}</p>
+        }
       </form>
     }
   </section>
-}
-
-@if (statusMessage()) {
+} @else if (statusMessage()) {
   <p class="status">{{ statusMessage() }}</p>
 }

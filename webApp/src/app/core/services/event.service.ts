@@ -110,10 +110,19 @@ export class EventService {
     );
   }
 
-  /** Admin-only: adds a named attendee with no account or roster player; Firestore rules allow admins to create any id. */
-  async addGuest(eventId: string, name: string, addedBy: string, existing: EventRegistration[]): Promise<EventRegistration> {
-    const playerName = name.trim().replace(/\s+/g, ' ').slice(0, GUEST_NAME_MAX_LENGTH);
+  /** Admin-only: adds a named attendee with no account; linking a roster player makes it count for TDP. */
+  async addGuest(
+    eventId: string,
+    name: string,
+    addedBy: string,
+    existing: EventRegistration[],
+    player?: { id: string; name: string } | null
+  ): Promise<EventRegistration> {
+    const playerName = (name.trim() || player?.name || '').replace(/\s+/g, ' ').slice(0, GUEST_NAME_MAX_LENGTH);
     if (!playerName) throw new Error('Escribe el nombre del invitado.');
+    if (player && existing.some((registration) => registration.playerId === player.id)) {
+      throw new Error(`${player.name} ya tiene una inscripción en este evento.`);
+    }
     const lower = playerName.toLocaleLowerCase('es');
     if (existing.some((registration) => registration.playerName.toLocaleLowerCase('es') === lower)) {
       throw new Error(`Ya hay alguien en la lista con el nombre "${playerName}".`);
@@ -122,7 +131,7 @@ export class EventService {
     const registration: EventRegistration = {
       userId: `guest-${crypto.randomUUID()}`,
       userName: 'Invitado',
-      playerId: '',
+      playerId: player?.id ?? '',
       playerName,
       attending: true,
       answers: {},

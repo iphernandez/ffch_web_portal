@@ -35,6 +35,10 @@ export class EventComponent {
   readonly myRegistration = signal<EventRegistration | null>(null);
   readonly submitting = signal(false);
   readonly statusMessage = signal('');
+  /** Result of the paid checkbox and guest removal; shown under the attendees table. */
+  readonly attendeesMessage = signal('');
+  /** Result of adding a guest; shown under the guest form. */
+  readonly guestMessage = signal('');
   readonly updatingPayments = signal<Set<string>>(new Set());
 
   readonly availablePlayers = computed(() => {
@@ -62,6 +66,7 @@ export class EventComponent {
   attending = false;
   answers: EventAnswers = {};
   guestName = '';
+  guestPlayerId = '';
   readonly guestNameMaxLength = GUEST_NAME_MAX_LENGTH;
 
   get isAdmin(): boolean {
@@ -197,7 +202,7 @@ export class EventComponent {
         items.map((item) => item.userId === registration.userId ? { ...item, paid } : item)
       );
     } catch (error) {
-      this.statusMessage.set(this.errorMessage(error));
+      this.attendeesMessage.set(this.errorMessage(error));
     } finally {
       this.updatingPayments.update((ids) => {
         const next = new Set(ids);
@@ -211,13 +216,29 @@ export class EventComponent {
     const event = this.event();
     const admin = this.auth.currentUser();
     if (!event || !admin?.isAdmin) return;
+    const owner = this.availablePlayers().find((player) => player.id === this.guestPlayerId);
     try {
-      const guest = await this.events.addGuest(event.id, this.guestName, admin.name, this.registrations());
+      const guest = await this.events.addGuest(
+        event.id,
+        this.guestName,
+        admin.name,
+        this.registrations(),
+        owner ? { id: owner.id, name: owner.galactico } : null
+      );
       this.registrations.update((items) => [...items, guest]);
       this.guestName = '';
-      this.statusMessage.set(`${guest.playerName} agregado a la lista de asistentes.`);
+      this.guestPlayerId = '';
+      this.guestMessage.set(`${guest.playerName} agregado a la lista de asistentes.`);
+      if (guest.playerId) {
+        try {
+          await this.events.applyRegistrationsToTdp();
+          this.guestMessage.set(`${guest.playerName} agregado; TDP actualizado en Firestore.`);
+        } catch (error) {
+          this.guestMessage.set(`${guest.playerName} agregado, pero no se pudo actualizar el TDP: ${this.errorMessage(error)}`);
+        }
+      }
     } catch (error) {
-      this.statusMessage.set(this.errorMessage(error));
+      this.guestMessage.set(this.errorMessage(error));
     }
   }
 
@@ -229,7 +250,7 @@ export class EventComponent {
       await this.events.deleteRegistration(event.id, registration.userId);
       this.registrations.update((items) => items.filter((item) => item.userId !== registration.userId));
     } catch (error) {
-      this.statusMessage.set(this.errorMessage(error));
+      this.attendeesMessage.set(this.errorMessage(error));
     }
   }
 

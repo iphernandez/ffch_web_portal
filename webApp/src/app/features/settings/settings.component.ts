@@ -54,6 +54,9 @@ function emptyDraft(): EventDraft {
   };
 }
 
+/** Each zone is rendered right below the buttons that write to it. */
+type MessageZone = 'sync' | 'eventList' | 'eventEditor' | 'registrations' | 'table' | 'behalf' | 'guest' | 'backup' | 'csv';
+
 function shiftYear(value: string): string {
   return value ? `${Number(value.slice(0, 4)) + 1}${value.slice(4)}` : '';
 }
@@ -65,7 +68,7 @@ function shiftYear(value: string): string {
   styleUrl: './settings.component.scss'
 })
 export class SettingsComponent {
-  readonly statusMessage = signal('');
+  readonly messages = signal<Partial<Record<MessageZone, string>>>({});
   readonly lastVersion = signal<number | null>(null);
   readonly csvWarnings = signal<string[]>([]);
 
@@ -74,7 +77,6 @@ export class SettingsComponent {
   readonly activeEventId = signal<string | null>(null);
   readonly registrationsEventId = signal<string | null>(null);
   readonly registrations = signal<EventRegistration[]>([]);
-  readonly eventMessage = signal('');
   readonly formatDate = formatEventDate;
   readonly categoryLabel = eventCategoryLabel;
 
@@ -127,7 +129,7 @@ export class SettingsComponent {
       this.eventList.set(eventList);
       this.activeEventId.set(activeId);
     } catch (error) {
-      this.eventMessage.set(this.errorMessage(error));
+      this.notify('eventList', this.errorMessage(error));
     }
   }
 
@@ -162,7 +164,7 @@ export class SettingsComponent {
     this.draft.deadline = shiftYear(this.draft.deadline);
     this.draft.options = this.draft.options.map((option) => ({ ...option, id: crypto.randomUUID() }));
     this.editingId = null;
-    this.eventMessage.set(`Copiado a ${this.draft.date.slice(0, 4)}. Revisa los detalles y guarda.`);
+    this.notify('eventList', `Copiado a ${this.draft.date.slice(0, 4)}. Revisa los detalles y guarda.`);
   }
 
   addOption(): void {
@@ -181,16 +183,16 @@ export class SettingsComponent {
     const title = this.draft.title.trim();
     const location = this.draft.location.trim();
     if (!title || !date || !location) {
-      this.eventMessage.set('Título, fecha y lugar son obligatorios.');
+      this.notify('eventEditor', 'Título, fecha y lugar son obligatorios.');
       return;
     }
     if (deadline && deadline > date) {
-      this.eventMessage.set('La fecha límite de inscripción debe ser antes del evento.');
+      this.notify('eventEditor', 'La fecha límite de inscripción debe ser antes del evento.');
       return;
     }
     const locationUrl = this.draft.locationUrl.trim() ? safeHttpUrl(this.draft.locationUrl) : null;
     if (this.draft.locationUrl.trim() && !locationUrl) {
-      this.eventMessage.set('El enlace del lugar debe ser una URL completa que empiece con http:// o https://.');
+      this.notify('eventEditor', 'El enlace del lugar debe ser una URL completa que empiece con http:// o https://.');
       return;
     }
     const options: EventOption[] = this.draft.options
@@ -208,7 +210,7 @@ export class SettingsComponent {
       .filter((option) => option.label);
     const emptyChoice = options.find((option) => option.type === 'choice' && !option.choices?.length);
     if (emptyChoice) {
-      this.eventMessage.set(`Agrega al menos un valor (separados por coma) para "${emptyChoice.label}".`);
+      this.notify('eventEditor', `Agrega al menos un valor (separados por coma) para "${emptyChoice.label}".`);
       return;
     }
 
@@ -233,10 +235,10 @@ export class SettingsComponent {
     try {
       await this.events.saveEvent(event);
       this.editingId = id;
-      this.eventMessage.set(`Evento "${title}" guardado.`);
+      this.notify('eventEditor', `Evento "${title}" guardado.`);
       await this.loadEvents();
     } catch (error) {
-      this.eventMessage.set(this.errorMessage(error));
+      this.notify('eventEditor', this.errorMessage(error));
     }
   }
 
@@ -244,9 +246,9 @@ export class SettingsComponent {
     try {
       await this.events.setActiveEvent(id);
       this.activeEventId.set(id);
-      this.eventMessage.set(id ? 'Evento habilitado; los demás quedan deshabilitados.' : 'Todos los eventos deshabilitados.');
+      this.notify('eventList', id ? 'Evento habilitado; los demás quedan deshabilitados.' : 'Todos los eventos deshabilitados.');
     } catch (error) {
-      this.eventMessage.set(this.errorMessage(error));
+      this.notify('eventList', this.errorMessage(error));
     }
   }
 
@@ -264,7 +266,7 @@ export class SettingsComponent {
       this.whatsappText.set('');
       this.resetBehalfForm();
     } catch (error) {
-      this.eventMessage.set(this.errorMessage(error));
+      this.notify('eventList', this.errorMessage(error));
     }
   }
 
@@ -274,13 +276,13 @@ export class SettingsComponent {
     const admin = this.auth.currentUser();
     const player = this.players().find((item) => item.id === this.behalfPlayerId);
     if (!event || !admin || !player) {
-      this.eventMessage.set('Selecciona un jugador.');
+      this.notify('behalf', 'Selecciona un jugador.');
       return;
     }
     const answers = this.behalfAttending ? this.report.clean(event.options, this.behalfAnswers) : {};
     const invalid = this.behalfAttending ? this.report.validate(event, answers, this.registrations()) : null;
     if (invalid) {
-      this.eventMessage.set(invalid);
+      this.notify('behalf', invalid);
       return;
     }
 
@@ -301,19 +303,19 @@ export class SettingsComponent {
         [...items, registration].sort((a, b) => a.playerName.localeCompare(b.playerName))
       );
       this.resetBehalfForm();
-      this.eventMessage.set(`Inscripción de ${player.galactico} guardada.`);
+      this.notify('behalf', `Inscripción de ${player.galactico} guardada.`);
       if (linkedUser) {
         try {
           if (await this.events.sendConfirmationEmail(linkedUser.email, event, registration)) {
-            this.eventMessage.set(`Inscripción de ${player.galactico} guardada; confirmación enviada a ${linkedUser.email}.`);
+            this.notify('behalf', `Inscripción de ${player.galactico} guardada; confirmación enviada a ${linkedUser.email}.`);
           }
         } catch (error) {
           console.error('No se pudo enviar el correo de confirmación:', error);
         }
       }
-      if (registration.attending) await this.applyRegistrationsToTdp();
+      if (registration.attending) await this.applyRegistrationsToTdp('behalf');
     } catch (error) {
-      this.eventMessage.set(this.errorMessage(error));
+      this.notify('behalf', this.errorMessage(error));
     }
   }
 
@@ -327,9 +329,9 @@ export class SettingsComponent {
         [...items, guest].sort((a, b) => a.playerName.localeCompare(b.playerName))
       );
       this.guestName = '';
-      this.eventMessage.set(`Invitado ${guest.playerName} agregado.`);
+      this.notify('guest', `Invitado ${guest.playerName} agregado.`);
     } catch (error) {
-      this.eventMessage.set(this.errorMessage(error));
+      this.notify('guest', this.errorMessage(error));
     }
   }
 
@@ -356,9 +358,9 @@ export class SettingsComponent {
     this.whatsappText.set(text);
     try {
       await navigator.clipboard.writeText(text);
-      this.eventMessage.set('Resumen copiado al portapapeles.');
+      this.notify('registrations', 'Resumen copiado al portapapeles.');
     } catch {
-      this.eventMessage.set('No se pudo copiar automáticamente; copia el texto manualmente.');
+      this.notify('registrations', 'No se pudo copiar automáticamente; copia el texto manualmente.');
     }
   }
 
@@ -383,20 +385,21 @@ export class SettingsComponent {
       await this.events.deleteRegistration(id, registration.userId);
       this.registrations.update((items) => items.filter((item) => item.userId !== registration.userId));
     } catch (error) {
-      this.eventMessage.set(this.errorMessage(error));
+      this.notify('table', this.errorMessage(error));
     }
   }
 
-  async applyRegistrationsToTdp(): Promise<void> {
+  async applyRegistrationsToTdp(zone: MessageZone = 'registrations'): Promise<void> {
     try {
       const applied = await this.events.applyRegistrationsToTdp();
-      this.eventMessage.set(
-        applied ? `${applied} asistencia(s) aplicadas al TDP y guardadas en Firestore.` : 'No hay asistencias pendientes.'
-      );
       const id = this.registrationsEventId();
       if (id) await this.showRegistrations(id);
+      this.notify(
+        zone,
+        applied ? `${applied} asistencia(s) aplicadas al TDP y guardadas en Firestore.` : 'No hay asistencias pendientes.'
+      );
     } catch (error) {
-      this.eventMessage.set(this.errorMessage(error));
+      this.notify(zone, this.errorMessage(error));
     }
   }
 
@@ -408,14 +411,14 @@ export class SettingsComponent {
     try {
       const remote = await this.remoteSync.pull();
       if (!remote) {
-        this.statusMessage.set('Todavía no hay datos guardados en Firestore.');
+        this.notify('sync', 'Todavía no hay datos guardados en Firestore.');
         return;
       }
       await this.store.importAll(remote.data);
       this.lastVersion.set(remote.version);
-      this.statusMessage.set('Datos sincronizados desde Firestore.');
+      this.notify('sync', 'Datos sincronizados desde Firestore.');
     } catch (error) {
-      this.statusMessage.set(this.errorMessage(error));
+      this.notify('sync', this.errorMessage(error));
     }
   }
 
@@ -426,9 +429,9 @@ export class SettingsComponent {
       const data = await this.store.exportAll();
       const newVersion = await this.remoteSync.push(data, expectedVersion);
       this.lastVersion.set(newVersion);
-      this.statusMessage.set('Datos guardados en Firestore.');
+      this.notify('sync', 'Datos guardados en Firestore.');
     } catch (error) {
-      this.statusMessage.set(this.errorMessage(error));
+      this.notify('sync', this.errorMessage(error));
     }
   }
 
@@ -449,21 +452,25 @@ export class SettingsComponent {
     const text = await file.text();
     const data = JSON.parse(text) as FfchData;
     await this.store.importAll(data);
-    this.statusMessage.set('Datos importados desde archivo JSON.');
+    this.notify('backup', 'Datos importados desde archivo JSON.');
   }
 
   async importCsv(puntosInput: HTMLInputElement, tdpInput: HTMLInputElement): Promise<void> {
     const puntosFile = puntosInput.files?.[0];
     const tdpFile = tdpInput.files?.[0];
     if (!puntosFile || !tdpFile) {
-      this.statusMessage.set('Selecciona ambos archivos CSV (Puntos y TDP).');
+      this.notify('csv', 'Selecciona ambos archivos CSV (Puntos y TDP).');
       return;
     }
     const [puntosText, tdpText] = await Promise.all([puntosFile.text(), tdpFile.text()]);
     const { data, warnings } = this.csvImport.import(puntosText, tdpText);
     this.csvWarnings.set(warnings);
     await this.store.importAll(data);
-    this.statusMessage.set(`Importación CSV completa: ${data.players.length} jugadores, ${data.weeklyRecords.length} registros semanales.`);
+    this.notify('csv', `Importación CSV completa: ${data.players.length} jugadores, ${data.weeklyRecords.length} registros semanales.`);
+  }
+
+  private notify(zone: MessageZone, text: string): void {
+    this.messages.update((current) => ({ ...current, [zone]: text }));
   }
 
   private errorMessage(error: unknown): string {
