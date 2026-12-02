@@ -19,7 +19,7 @@
       @for (player of players(); track player.id) {
         <tr>
           <td><input type="number" [(ngModel)]="player.posicion" (change)="updatePlayer(player)" class="pos-input" [disabled]="!isAdmin" /></td>
-          <td>{{ player.galactico }}</td>
+          <td><input type="text" [value]="player.galactico" (change)="renamePlayer(player, $any($event.target))" [disabled]="!isAdmin" /></td>
           <td><input type="text" [(ngModel)]="player.bullying" (change)="updatePlayer(player)" [disabled]="!isAdmin" /></td>
           <td><input type="text" [(ngModel)]="player.wanumber" (change)="updatePlayer(player)" [disabled]="!isAdmin" /></td>
           <td><input type="checkbox" [(ngModel)]="player.activo" (change)="updatePlayer(player)" [disabled]="!isAdmin" /></td>

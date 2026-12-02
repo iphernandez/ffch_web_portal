@@ -57,7 +57,7 @@ export interface EventRegistration {
   appliedToTdp?: boolean;
   /** Name of the admin who registered on the player's behalf. */
   registeredBy?: string;
-  /** Admin-added attendee who is neither a user nor a roster player (playerId is ''); never counts for TDP. */
+  /** Admin-added attendee without an account; playerId is '' unless linked to a roster player (then it counts for TDP). */
   guest?: boolean;
 }
 

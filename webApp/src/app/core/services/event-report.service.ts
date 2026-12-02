@@ -96,7 +96,7 @@ export class EventReportService {
   }
 
   attendeeName(registration: EventRegistration): string {
-    return registration.guest ? `${registration.playerName} (invitado)` : registration.playerName;
+    return registration.guest && !registration.playerId ? `${registration.playerName} (invitado)` : registration.playerName;
   }
 
   toCsv(event: FfchEvent, registrations: EventRegistration[]): string {

@@ -10,6 +10,9 @@
     <button type="button" (click)="pullFromFirestore()">⬇ Sincronizar desde Firestore</button>
     <button type="button" (click)="pushToFirestore()">⬆ Guardar cambios en Firestore</button>
   </div>
+  @if (messages().sync; as message) {
+    <p class="status">{{ message }}</p>
+  }
 </section>
 
 <section>
@@ -43,6 +46,10 @@
         }
       </div>
     </details>
+  }
+
+  @if (messages().eventList; as message) {
+    <p class="status">{{ message }}</p>
   }
 
   <ng-template #eventRow let-event>
@@ -130,6 +137,9 @@
       <button type="submit">Guardar evento</button>
       <button type="button" (click)="newEvent()">Nuevo</button>
     </div>
+    @if (messages().eventEditor; as message) {
+      <p class="status">{{ message }}</p>
+    }
   </form>
 
   @if (registrationsEvent(); as event) {
@@ -142,6 +152,9 @@
       <button type="button" (click)="downloadCsv()">Descargar CSV</button>
       <button type="button" (click)="copyWhatsapp()">Copiar resumen WhatsApp</button>
     </div>
+    @if (messages().registrations; as message) {
+      <p class="status">{{ message }}</p>
+    }
     @if (whatsappText()) {
       <textarea class="whatsapp" rows="10" readonly [value]="whatsappText()"></textarea>
     }
@@ -168,7 +181,7 @@
               @for (option of event.options; track option.id) {
                 <td>{{ registration.attending && !registration.guest ? registrationAnswer(registration, option) : '—' }}</td>
               }
-              <td>{{ registration.guest ? '—' : registration.appliedToTdp ? 'Aplicado' : registration.attending ? 'Pendiente' : '—' }}</td>
+              <td>{{ registration.guest && !registration.playerId ? '—' : registration.appliedToTdp ? 'Aplicado' : registration.attending ? 'Pendiente' : '—' }}</td>
               <td>
                 <button type="button" (click)="deleteRegistration(registration)">{{ registration.guest ? 'Quitar' : 'Reabrir' }}</button>
               </td>
@@ -177,6 +190,9 @@
         </tbody>
       </table>
     </div>
+    @if (messages().table; as message) {
+      <p class="status">{{ message }}</p>
+    }
 
     <h4>Inscribir a un jugador</h4>
     <p class="hint">
@@ -201,6 +217,9 @@
         <app-event-answers [options]="event.options" [answers]="behalfAnswers" [usage]="usage()" />
       }
       <button type="submit" [disabled]="!behalfPlayerId">Inscribir</button>
+      @if (messages().behalf; as message) {
+        <p class="status">{{ message }}</p>
+      }
     </form>
 
     <h4>Agregar invitado</h4>
@@ -214,11 +233,10 @@
         <input type="text" name="guestName" [maxlength]="guestNameMaxLength" [(ngModel)]="guestName" required />
       </label>
       <button type="submit" [disabled]="!guestName.trim()">Agregar</button>
+      @if (messages().guest; as message) {
+        <p class="status">{{ message }}</p>
+      }
     </form>
-  }
-
-  @if (eventMessage()) {
-    <p class="status">{{ eventMessage() }}</p>
   }
 </section>
 
@@ -231,6 +249,9 @@
       <input type="file" accept="application/json" (change)="importJsonFile($event)" />
     </label>
   </div>
+  @if (messages().backup; as message) {
+    <p class="status">{{ message }}</p>
+  }
 </section>
 
 <section>
@@ -241,6 +262,9 @@
     <label>TDP.csv <input #tdpFile type="file" accept=".csv" /></label>
     <button type="button" (click)="importCsv(puntosFile, tdpFile)">Importar</button>
   </div>
+  @if (messages().csv; as message) {
+    <p class="status">{{ message }}</p>
+  }
 
   @if (csvWarnings().length) {
     <details open>
@@ -253,7 +277,3 @@
     </details>
   }
 </section>
-
-@if (statusMessage()) {
-  <p class="status">{{ statusMessage() }}</p>
-}

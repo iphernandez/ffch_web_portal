@@ -83,6 +83,23 @@ export class RosterComponent {
     await this.store.players.put(player);
   }
 
+  /** The id stays the same so weekly records, TDP history and registrations keep pointing at the player. */
+  async renamePlayer(player: Player, input: HTMLInputElement): Promise<void> {
+    if (!this.isAdmin) return;
+    const name = input.value.trim().replace(/\s+/g, ' ');
+    const duplicate = this.players().some(
+      (p) => p.id !== player.id && p.galactico.toLocaleLowerCase('es') === name.toLocaleLowerCase('es')
+    );
+    if (!name || duplicate) {
+      input.value = player.galactico;
+      if (duplicate) alert(`Ya existe un jugador llamado "${name}".`);
+      return;
+    }
+    input.value = name;
+    player.galactico = name;
+    await this.store.players.put(player);
+  }
+
   async removePlayer(player: Player): Promise<void> {
     if (!this.isAdmin) return;
     await this.store.players.delete(player.id);

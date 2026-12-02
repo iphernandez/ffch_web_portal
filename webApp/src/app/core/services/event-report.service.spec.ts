@@ -66,6 +66,11 @@ describe('EventReportService', () => {
     expect(service.toWhatsapp(event, [guest])).toContain('1. Ana (invitado)');
   });
 
+  it('does not mark a guest linked to a roster player as a guest', () => {
+    const guest = registration({ userId: 'guest-1', playerId: 'pato', playerName: 'Pato', guest: true });
+    expect(service.attendeeName(guest)).toBe('Pato');
+  });
+
   it('builds a confirmation email with details, answers and escaped HTML', () => {
     const email = service.confirmationEmail(
       { ...event, locationUrl: 'https://maps.app.goo.gl/abc' },

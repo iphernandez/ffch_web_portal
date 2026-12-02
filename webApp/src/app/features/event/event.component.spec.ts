@@ -86,6 +86,6 @@ describe('EventComponent payment tracking', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(checkbox.checked).toBe(false);
-    expect(fixture.componentInstance.statusMessage()).toBe('Error de conexión');
+    expect(fixture.componentInstance.attendeesMessage()).toBe('Error de conexión');
   });
 });
