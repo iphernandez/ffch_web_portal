@@ -415,6 +415,7 @@ export class SettingsComponent {
         return;
       }
       await this.store.importAll(remote.data);
+      await this.remoteSync.setBaseVersion(remote.version);
       this.lastVersion.set(remote.version);
       this.notify('sync', 'Datos sincronizados desde Firestore.');
     } catch (error) {
@@ -424,8 +425,8 @@ export class SettingsComponent {
 
   async pushToFirestore(): Promise<void> {
     try {
-      const remote = await this.remoteSync.pull();
-      const expectedVersion = remote?.version ?? 0;
+      // Devices that never synced fall back to the current remote version (first push after this fix).
+      const expectedVersion = (await this.remoteSync.getBaseVersion()) ?? (await this.remoteSync.pull())?.version ?? 0;
       const data = await this.store.exportAll();
       const newVersion = await this.remoteSync.push(data, expectedVersion);
       this.lastVersion.set(newVersion);

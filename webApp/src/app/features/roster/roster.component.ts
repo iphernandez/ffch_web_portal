@@ -2,6 +2,8 @@ import { Component, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DataStoreService } from '../../core/services/data-store.service';
 import { AuthService } from '../../core/services/auth.service';
+import { RemoteSyncService } from '../../core/services/remote-sync.service';
+import { FfchData } from '../../core/models/ffch-data.model';
 import { Player } from '../../core/models/player.model';
 
 function slugify(text: string): string {
@@ -24,6 +26,7 @@ function slugify(text: string): string {
 })
 export class RosterComponent {
   readonly players = signal<Player[]>([]);
+  readonly syncMessage = signal('');
 
   readonly newPlayer: Partial<Player> = {
     activo: true,
@@ -32,7 +35,8 @@ export class RosterComponent {
   };
   constructor(
     private readonly store: DataStoreService,
-    private readonly auth: AuthService
+    private readonly auth: AuthService,
+    private readonly remoteSync: RemoteSyncService
   ) {
     void this.load();
   }
@@ -68,6 +72,7 @@ export class RosterComponent {
     };
 
     await this.store.players.add(player);
+    await this.pushToFirestore((data) => ({ ...data, players: [...data.players.filter((p) => p.id !== player.id), { ...player }] }));
     this.newPlayer.galactico = '';
     this.newPlayer.bullying = '';
     this.newPlayer.wanombre = '';
@@ -81,6 +86,7 @@ export class RosterComponent {
   async updatePlayer(player: Player): Promise<void> {
     if (!this.isAdmin) return;
     await this.store.players.put(player);
+    await this.pushPlayer(player);
   }
 
   /** The id stays the same so weekly records, TDP history and registrations keep pointing at the player. */
@@ -98,6 +104,7 @@ export class RosterComponent {
     input.value = name;
     player.galactico = name;
     await this.store.players.put(player);
+    await this.pushPlayer(player);
   }
 
   async removePlayer(player: Player): Promise<void> {
@@ -106,5 +113,37 @@ export class RosterComponent {
     await this.store.weeklyRecords.where('playerId').equals(player.id).delete();
     await this.store.tdpHistory.where('playerId').equals(player.id).delete();
     await this.load();
+    await this.pushToFirestore((data) => ({
+      ...data,
+      players: data.players.filter((p) => p.id !== player.id),
+      weeklyRecords: data.weeklyRecords.filter((r) => r.playerId !== player.id),
+      tdpHistory: data.tdpHistory.filter((entry) => entry.playerId !== player.id)
+    }));
+  }
+
+  private pushPlayer(player: Player): Promise<void> {
+    const updated = { ...player };
+    return this.pushToFirestore((data) => ({
+      ...data,
+      // The remote rating wins: the team balancer owns it and this device's copy may be stale.
+      players: data.players.some((p) => p.id === updated.id)
+        ? data.players.map((p) => (p.id === updated.id ? { ...updated, rating: p.rating ?? updated.rating } : p))
+        : [...data.players, updated]
+    }));
+  }
+
+  /** Local edits are mirrored to the shared Firestore data right away so other devices can sync them. */
+  private async pushToFirestore(change: (data: FfchData) => FfchData): Promise<void> {
+    try {
+      const version = await this.remoteSync.update(change);
+      this.syncMessage.set(
+        version === null
+          ? 'Todavía no hay datos en Firestore; usa "Guardar cambios en Firestore" en Ajustes.'
+          : ''
+      );
+    } catch (error) {
+      console.error('No se pudo guardar el roster en Firestore:', error);
+      this.syncMessage.set('Guardado solo en este dispositivo: no se pudo guardar en Firestore.');
+    }
   }
 }

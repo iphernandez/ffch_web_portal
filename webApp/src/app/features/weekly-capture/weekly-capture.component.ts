@@ -2,6 +2,8 @@ import { Component, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DataStoreService } from '../../core/services/data-store.service';
 import { AuthService } from '../../core/services/auth.service';
+import { RemoteSyncService } from '../../core/services/remote-sync.service';
+import { FfchData } from '../../core/models/ffch-data.model';
 import { Player } from '../../core/models/player.model';
 import { WeeklyRecord } from '../../core/models/weekly-record.model';
 
@@ -20,10 +22,12 @@ export class WeeklyCaptureComponent {
   readonly fechas = signal<string[]>([]);
   readonly selectedFecha = signal<string>(this.nextThursday());
   readonly rows = signal<CaptureRow[]>([]);
+  readonly syncMessage = signal('');
 
   constructor(
     private readonly store: DataStoreService,
-    private readonly auth: AuthService
+    private readonly auth: AuthService,
+    private readonly remoteSync: RemoteSyncService
   ) {
     void this.loadFechas();
     void this.loadRows();
@@ -86,6 +90,10 @@ export class WeeklyCaptureComponent {
     if (!this.isAdmin) return;
     await this.store.weeklyRecords.put(row.record);
     await this.loadFechas();
+    await this.pushToFirestore((data) => ({
+      ...data,
+      weeklyRecords: [...data.weeklyRecords.filter((r) => r.id !== row.record.id), row.record]
+    }));
   }
 
   async deleteRow(row: CaptureRow): Promise<void> {
@@ -95,6 +103,10 @@ export class WeeklyCaptureComponent {
     await this.store.weeklyRecords.delete(row.record.id);
     await this.loadFechas();
     await this.loadRows();
+    await this.pushToFirestore((data) => ({
+      ...data,
+      weeklyRecords: data.weeklyRecords.filter((r) => r.id !== row.record.id)
+    }));
   }
 
   async createFecha(fecha: string): Promise<void> {
@@ -112,5 +124,24 @@ export class WeeklyCaptureComponent {
     await this.store.weeklyRecords.where('fecha').equals(fecha).delete();
     await this.loadFechas();
     await this.loadRows();
+    await this.pushToFirestore((data) => ({
+      ...data,
+      weeklyRecords: data.weeklyRecords.filter((r) => r.fecha !== fecha)
+    }));
+  }
+
+  /** Local edits are mirrored to the shared Firestore data right away so other devices can sync them. */
+  private async pushToFirestore(change: (data: FfchData) => FfchData): Promise<void> {
+    try {
+      const version = await this.remoteSync.update(change);
+      this.syncMessage.set(
+        version === null
+          ? 'Todavía no hay datos en Firestore; usa "Guardar cambios en Firestore" en Ajustes.'
+          : ''
+      );
+    } catch (error) {
+      console.error('No se pudo guardar la captura en Firestore:', error);
+      this.syncMessage.set('Guardado solo en este dispositivo: no se pudo guardar en Firestore.');
+    }
   }
 }

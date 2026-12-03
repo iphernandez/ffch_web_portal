@@ -202,7 +202,10 @@ export class AuthService {
 
     try {
       const remote = await this.remoteSync.pull();
-      if (remote) await this.store.importAll(remote.data);
+      if (remote) {
+        await this.store.importAll(remote.data);
+        await this.remoteSync.setBaseVersion(remote.version);
+      }
     } catch {
       // Ignore sync failures during first login; the user can still use the app with local data or retry later.
     }

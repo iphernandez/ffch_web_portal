@@ -1,5 +1,9 @@
 <h1>Captura semanal</h1>
 
+@if (syncMessage()) {
+  <p class="hint">{{ syncMessage() }}</p>
+}
+
 <div class="fecha-picker">
   <label>
     Fecha:

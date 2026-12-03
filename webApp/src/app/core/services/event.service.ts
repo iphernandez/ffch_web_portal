@@ -182,12 +182,11 @@ export class EventService {
     if (!pending.length) return 0;
 
     const entries = [...new Map(pending.map((item) => [item.entry.id, item.entry])).values()];
-    const remote = await this.remoteSync.pull();
-    if (remote) {
-      const history = new Map(remote.data.tdpHistory.map((entry) => [entry.id, entry]));
+    await this.remoteSync.update((data) => {
+      const history = new Map(data.tdpHistory.map((entry) => [entry.id, entry]));
       for (const entry of entries) history.set(entry.id, entry);
-      await this.remoteSync.push({ ...remote.data, tdpHistory: [...history.values()] }, remote.version);
-    }
+      return { ...data, tdpHistory: [...history.values()] };
+    });
     await this.store.tdpHistory.bulkPut(entries);
 
     const batch = writeBatch(firestore);
