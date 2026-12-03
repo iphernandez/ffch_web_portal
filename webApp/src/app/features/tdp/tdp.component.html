@@ -12,6 +12,9 @@
   @if (eventSyncMessage()) {
     <p class="hint">{{ eventSyncMessage() }}</p>
   }
+  @if (syncMessage()) {
+    <p class="hint">{{ syncMessage() }}</p>
+  }
 
   <div class="tdp-table-scroll">
     <table class="tdp-table">

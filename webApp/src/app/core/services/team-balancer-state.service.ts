@@ -113,12 +113,12 @@ export class TeamBalancerStateService {
 
   /** Admin-only: merges ratings onto the latest shared data so unpushed local edits elsewhere aren't sent. */
   async pushRatings(ratings: Map<string, number>): Promise<void> {
-    const remote = await this.remoteSync.pull();
-    if (!remote) return;
-    const players = remote.data.players.map((player) =>
-      ratings.has(player.id) ? { ...player, rating: ratings.get(player.id) } : player
-    );
-    await this.remoteSync.push({ ...remote.data, players }, remote.version);
+    await this.remoteSync.update((data) => ({
+      ...data,
+      players: data.players.map((player) =>
+        ratings.has(player.id) ? { ...player, rating: ratings.get(player.id) } : player
+      )
+    }));
   }
 
   /** Copies only the `rating` field from the shared data into local players; returns the ones that changed. */

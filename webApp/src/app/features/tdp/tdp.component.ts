@@ -7,7 +7,9 @@ import { TdpCategory, TdpHistoryCategory, TdpHistoryEntry, TdpWeights } from '..
 import { AuthService } from '../../core/services/auth.service';
 import { DataStoreService } from '../../core/services/data-store.service';
 import { EventService } from '../../core/services/event.service';
+import { RemoteSyncService } from '../../core/services/remote-sync.service';
 import { ScoringService } from '../../core/services/scoring.service';
+import { FfchData } from '../../core/models/ffch-data.model';
 
 const TDP_CATEGORIES: Array<{ value: TdpHistoryCategory; label: string }> = [
   { value: 'anualidad', label: 'Año (Anualidad)' },
@@ -37,6 +39,7 @@ export class TdpComponent {
   readonly yearParticipation = signal<Record<string, Partial<Record<TdpHistoryCategory, boolean>>>>({});
   readonly tdpValues = signal<Record<string, number>>({});
   readonly eventSyncMessage = signal('');
+  readonly syncMessage = signal('');
   year = new Date().getFullYear();
 
   private history: TdpHistoryEntry[] = [];
@@ -45,7 +48,8 @@ export class TdpComponent {
     private readonly store: DataStoreService,
     private readonly scoring: ScoringService,
     private readonly auth: AuthService,
-    private readonly events: EventService
+    private readonly events: EventService,
+    private readonly remoteSync: RemoteSyncService
   ) {
     void this.load();
   }
@@ -108,6 +112,10 @@ export class TdpComponent {
     }));
     this.recalculateTdp();
     await this.store.tdpHistory.put(entry);
+    await this.pushToFirestore((data) => ({
+      ...data,
+      tdpHistory: [...data.tdpHistory.filter((item) => item.id !== entry.id), entry]
+    }));
   }
 
   async saveWeight(category: TdpCategory, percent: number): Promise<void> {
@@ -119,6 +127,22 @@ export class TdpComponent {
     this.seasonConfig.set(updatedConfig);
     this.recalculateTdp();
     await this.store.saveSeasonConfig(updatedConfig);
+    await this.pushToFirestore((data) => ({ ...data, seasonConfig: updatedConfig }));
+  }
+
+  /** Local edits are mirrored to the shared Firestore data right away so other devices can sync them. */
+  private async pushToFirestore(change: (data: FfchData) => FfchData): Promise<void> {
+    try {
+      const version = await this.remoteSync.update(change);
+      this.syncMessage.set(
+        version === null
+          ? 'Todavía no hay datos en Firestore; usa "Guardar cambios en Firestore" en Ajustes.'
+          : ''
+      );
+    } catch (error) {
+      console.error('No se pudo guardar el TDP en Firestore:', error);
+      this.syncMessage.set('Guardado solo en este dispositivo: no se pudo guardar en Firestore.');
+    }
   }
 
   tdpFor(playerId: string): number {

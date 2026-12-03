@@ -1,5 +1,9 @@
 <h1>Roster</h1>
 
+@if (syncMessage()) {
+  <p class="hint">{{ syncMessage() }}</p>
+}
+
 <section>
   <h2>Jugadores</h2>
   <table class="roster-table">
