@@ -52,6 +52,15 @@ Firestore mail/{id} ──► functions/sendQueuedMail ──► SMTP
 - `csv-import.service.ts`: one-time import of the legacy Excel CSVs (fixed column layout for TDP).
 - `message-template.service.ts`: `{{KEY}}` replacement.
 
+## Gala award "El Gran Varón" (top 5 sede-only players)
+
+Full procedure and script: [FFCH_Puntuacion/README.md](../FFCH_Puntuacion/README.md#premio-el-gran-varón-gala). Summary:
+
+- Data: ask the user for a fresh JSON export (*Ajustes → Copia de seguridad local → Descargar JSON*). Don't use `FFCH_Puntuacion/data/ffch-puntuacion.json` without checking `updatedAt` and the last `fecha`; it goes stale. The agent has no Firestore credentials.
+- Filter `weeklyRecords` to the year with `sede === true && !rsvp && !jugo` (the `Pts = 7` branch). Ignore `pago`/`tarde`.
+- Score = 7 × matching fechas per player, **without** the `(1 + TDP)` multiplier. Sort descending, tie-break by TDP (`ScoringService.computeTdp` logic), take 5.
+- Run it as a throwaway Node script outside the repo (in bash, `!` triggers history expansion; use a file or `set +H`). Don't add this to `ScoringService`.
+
 ## Conventions
 
 - **Language:** UI text, error messages, and domain terms are **Spanish** (`fecha`, `jugo`, `sede`, `pago`, `tarde`, `galactico`, `convocatoria`, `Tarjeta Roja`). Identifiers, comments, and file names are English. Keep domain field names as they are; they match the spreadsheet and the Firestore payload.

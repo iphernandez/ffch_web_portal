@@ -84,6 +84,43 @@ Verificadas contra la tabla de leyenda al final de `FFCH - Puntuacion - TDP.csv`
 - `socioFundador` ya existía conceptualmente en el Excel (columna `AK` de TDP.csv), pero ahora es un
   campo explícito en `Player` en vez de vivir mezclado en la tabla de historial TDP por año.
 
+## Premio "El Gran Varón" (gala)
+
+Se entrega al jugador que más veces fue **solo a la sede** en el año. Se calcula con un JSON exportado de la
+app; no es parte de `ScoringService` ni de la columna `Puntos`.
+
+1. En `webApp` entra a **Ajustes → Copia de seguridad local → Descargar JSON** (con los datos al día; si
+   eres admin, primero sincroniza con Firestore).
+2. De `weeklyRecords` toma los registros del año cuya `fecha` empiece con ese año y que cumplan
+   `sede === true`, `rsvp` no verdadero y `jugo` no verdadero (equivale a `Pts = 7` en la fórmula de `Pts`).
+   `pago` y `tarde` se ignoran.
+3. Puntos del premio = 7 × número de esas fechas por jugador (sin multiplicar por `1 + TDP`).
+4. Ordena de mayor a menor y toma los 5 primeros. En empate, gana el que tenga mayor TDP (misma suma
+   ponderada de `tdpHistory` + `socioFundador` que usa `ScoringService.computeTdp`).
+
+```js
+const d = require('./ffch-puntuacion.json'); // ruta del JSON exportado
+const YEAR = '2026';
+const w = d.seasonConfig.weights;
+const cats = Object.keys(w).filter((c) => c !== 'socioFundador');
+const players = Object.fromEntries(d.players.map((p) => [p.id, p]));
+const tdp = (id) =>
+  cats.reduce((t, c) => t + d.tdpHistory.filter((h) => h.playerId === id && h.category === c && h.participated).length * w[c], 0) +
+  (players[id].socioFundador ? w.socioFundador : 0);
+const weeks = {};
+for (const r of d.weeklyRecords) {
+  if (r.fecha.startsWith(YEAR) && r.sede && !r.rsvp && !r.jugo) weeks[r.playerId] = (weeks[r.playerId] ?? 0) + 1;
+}
+const top5 = Object.entries(weeks)
+  .map(([id, n]) => ({ jugador: players[id]?.galactico ?? id, semanas: n, puntos: n * 7, tdp: tdp(id) }))
+  .sort((a, b) => b.puntos - a.puntos || b.tdp - a.tdp)
+  .slice(0, 5);
+console.table(top5);
+```
+
+Ejemplo de referencia (2026, export del 2026-12-10): Enrique 56, Nico 49, Israel 35, Michael G 28 (gana el
+desempate por TDP 0.53 contra 0.06 de David G), David G 28.
+
 ## Re-ejecutar la migración
 
 Si necesitas volver a importar desde cero: `webApp` → **Ajustes → Importar desde los CSV originales**,
