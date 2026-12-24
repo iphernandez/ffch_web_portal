@@ -68,7 +68,7 @@ review and refactoring roadmap: [docs/architecture-review.md](docs/architecture-
 
 - `authGuard` protects `/`, `/cuenta`, `/roster`, `/tdp`, `/captura`, `/equipos`, and `/ayuda`.
 - `activeEventGuard` protects `/evento` (requires a session and an enabled event; otherwise redirects to `/`).
-- `adminGuard` protects `/convocatoria`, `/ajustes`, and `/usuarios`.
+- `adminGuard` protects `/ajustes` and `/usuarios`.
 - Component `isAdmin` checks only hide UI. Real enforcement is in `firestore.rules`.
 
 ### Data sync

@@ -2,11 +2,15 @@
 
 <section>
   <h2>Participación por categoría y año</h2>
+  <p class="hint">Sede temp. anterior corresponde a la temporada actual, independientemente del año seleccionado.</p>
   <div class="tdp-controls">
     <label>
       Año
           <input type="number" min="1900" [ngModel]="year" (ngModelChange)="setYear($event)" />
     </label>
+    @if (isAdmin) {
+      <button type="button" (click)="beginNextYear()" [disabled]="closingYear()">Comenzar nuevo año</button>
+    }
   </div>
 
   @if (eventSyncMessage()) {
@@ -24,6 +28,7 @@
           @for (option of categories; track option.value) {
             <th>{{ option.label }}</th>
           }
+          <th>Sede temp. anterior</th>
           <th>TDP</th>
         </tr>
       </thead>
@@ -42,12 +47,53 @@
                 />
               </td>
             }
+            <td>
+              <input
+                type="checkbox"
+                [attr.aria-label]="'Sede temp. anterior: ' + player.galactico"
+                [ngModel]="player.sedeTemporadaAnterior"
+                (ngModelChange)="savePreviousSeasonHost(player, $event)"
+                [disabled]="!isAdmin"
+              />
+            </td>
             <td>{{ tdpFor(player.id) | percent: '1.0-0' }}</td>
           </tr>
         }
       </tbody>
     </table>
   </div>
+</section>
+
+<section>
+  <h2>Historial de {{ year }}</h2>
+  @if (archiveMessage()) {
+    <p role="status">{{ archiveMessage() }}</p>
+  } @else if (selectedArchive; as archive) {
+    @for (entry of archive.players; track entry.player.id) {
+      <details>
+        <summary>{{ entry.player.galactico }}: {{ entry.summary.puntos.toFixed(2) }} puntos, TDP {{ entry.summary.tdp | percent: '1.0-0' }}, rating {{ entry.rating }}</summary>
+        <div class="tdp-table-scroll"><table>
+          <thead><tr><th>Fecha</th><th>RSVP</th><th>Jugó</th><th>Sede</th><th>Pago</th><th>Tarde</th><th>Cupo ExPat</th><th>Puntos</th></tr></thead>
+          <tbody>
+            @for (record of entry.weeklyRecords; track record.id) {
+              <tr>
+                <td>{{ record.fecha }}</td>
+                <td>{{ record.rsvp == null ? '—' : record.rsvp ? 'Sí' : 'No' }}</td>
+                <td>{{ record.jugo == null ? '—' : record.jugo ? 'Sí' : 'No' }}</td>
+                <td>{{ record.sede == null ? '—' : record.sede ? 'Sí' : 'No' }}</td>
+                <td>{{ record.pago == null ? '—' : record.pago ? 'Sí' : 'No' }}</td>
+                <td>{{ record.tarde == null ? '—' : record.tarde ? 'Sí' : 'No' }}</td>
+                <td>{{ record.cupoExPat == null ? '—' : record.cupoExPat ? 'Sí' : 'No' }}</td>
+                <td>{{ scoreForDate(entry.summary.weeklyScores, record.fecha) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table></div>
+      </details>
+    }
+  } @else {
+    <p>No hay cierre guardado para este año.</p>
+  }
 </section>
 
 @if (seasonConfig(); as config) {

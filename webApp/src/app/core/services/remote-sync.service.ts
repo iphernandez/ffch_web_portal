@@ -56,6 +56,11 @@ export class RemoteSyncService {
         throw new SyncConflictError();
       }
 
+      const currentYear = snapshot.exists()
+        ? (snapshot.data()['seasonConfig'] as FfchData['seasonConfig'] | undefined)?.activeYear ?? 0
+        : 0;
+      if (currentYear > (data.seasonConfig.activeYear ?? 0)) throw new SyncConflictError();
+
       const nextVersion = currentVersion + 1;
       tx.set(ref, { ...data, updatedAt: new Date().toISOString(), version: nextVersion });
       return nextVersion;

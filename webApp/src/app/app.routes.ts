@@ -56,12 +56,6 @@ export const routes: Routes = [
     loadComponent: () => import('./features/event/event.component').then((m) => m.EventComponent)
   },
   {
-    path: 'convocatoria',
-    canActivate: [adminGuard],
-    loadComponent: () =>
-      import('./features/convocatoria/convocatoria.component').then((m) => m.ConvocatoriaComponent)
-  },
-  {
     path: 'ajustes',
     canActivate: [adminGuard],
     loadComponent: () => import('./features/settings/settings.component').then((m) => m.SettingsComponent)

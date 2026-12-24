@@ -61,11 +61,11 @@ flowchart LR
 |---|---|
 | `slugify` | [roster.component.ts](../webApp/src/app/features/roster/roster.component.ts#L7), [csv-import.service.ts](../webApp/src/app/core/services/csv-import.service.ts#L62) |
 | Next-Thursday math (**different semantics**: today counts vs. today is skipped) | [weekly-capture.component.ts](../webApp/src/app/features/weekly-capture/weekly-capture.component.ts#L36) (`% 7`, today counts), [team-balancer.component.ts](../webApp/src/app/features/team-balancer/team-balancer.component.ts#L267) (`\|\| 7`, today is skipped) |
-| Season start / week number | [team-balancer.component.ts](../webApp/src/app/features/team-balancer/team-balancer.component.ts#L274) (first Thursday of October), Convocatoria (`WEEK_NUMBER` typed by hand) |
+| Season start / week number | [team-balancer.component.ts](../webApp/src/app/features/team-balancer/team-balancer.component.ts#L274) (first Thursday of October); the former Convocatoria page used a manually entered `WEEK_NUMBER` |
 | "Summaries + maxPoints + rating" | [dashboard.component.ts](../webApp/src/app/features/dashboard/dashboard.component.ts#L111), [team-balancer.component.ts](../webApp/src/app/features/team-balancer/team-balancer.component.ts#L77) (which computes `summarizePlayer` **twice** per player) |
 | `errorMessage(error)` | settings, event (each with its own variant) |
 | Blob download (`createObjectURL` + `<a>`) | `SettingsComponent.downloadCsv`, `exportJson` |
-| Hard-coded venue/time/season text (`Coloso de Hillsboro`, `7:00 PM`, `Invierno`) | [convocatoria.component.ts](../webApp/src/app/features/convocatoria/convocatoria.component.ts#L42), [team-balancer.component.ts](../webApp/src/app/features/team-balancer/team-balancer.component.ts#L264) |
+| Hard-coded venue/time/season text (`Coloso de Hillsboro`, `7:00 PM`, `Invierno`) | [team-balancer.component.ts](../webApp/src/app/features/team-balancer/team-balancer.component.ts#L264); also used by the former Convocatoria page |
 | Pago season (Apr–Sep) | [weekly-capture.component.ts](../webApp/src/app/features/weekly-capture/weekly-capture.component.ts#L43) only. Not in `SeasonConfig` |
 
 **Within webJsApp (refactoring targets):**
@@ -81,16 +81,16 @@ flowchart LR
 |---|---|---|
 | `{{KEY}}` template rendering | `MessageTemplateService.render` | `renderTemplate` |
 | Next match day (Thursday), season and week number | weekly capture, team balancer | `getNextThursday`, season ranges in `config.json` |
-| Venue, time, season text | hard-coded in Convocatoria and Equipos | `config.json` |
+| Venue, time, season text | hard-coded in Equipos | `config.json` |
 
 ### 2.3 Performance
 
 | # | Bottleneck | Where | Complexity |
 |---|---|---|---|
 | P1 | `summarizePlayer` filters **all** records and history for each player | `ScoringService.summarizePlayer`, called from dashboard and team balancer | O(P × (R + H)), ×2 in team balancer |
-| P2 | One IndexedDB query per player (N+1) | [convocatoria.component.ts](../webApp/src/app/features/convocatoria/convocatoria.component.ts#L83) | P round-trips |
+| P2 | One IndexedDB query per player (N+1) | Former Convocatoria page, since removed | P round-trips |
 | P3 | `pendingAttendance` lists **every** event, then every registration subcollection, on each TDP visit and each admin registration | [event.service.ts](../webApp/src/app/core/services/event.service.ts#L165) | E + 1 Firestore reads, growing every year |
-| P4 | `weeklyRecords.toArray()` loads the whole table just to get the distinct `fecha` values | weekly-capture, convocatoria | O(R); `orderBy('fecha').uniqueKeys()` uses the index |
+| P4 | `weeklyRecords.toArray()` loads the whole table just to get the distinct `fecha` values | weekly-capture | O(R); `orderBy('fecha').uniqueKeys()` uses the index |
 | P5 | The whole dataset moves on every push and pull (single doc) | `RemoteSyncService` | Grows without bound |
 
 The data is small today (around 40 players and around 50 weeks), so these issues don't hurt yet. P1 and P3 grow with history and are the first that will.

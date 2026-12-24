@@ -1,3 +1,7 @@
+@if (syncWarning()) {
+  <p role="status">{{ syncWarning() }}</p>
+}
+
 @if (activeEvent(); as event) {
   <section class="event-banner">
     <div class="event-banner-text">
@@ -49,7 +53,7 @@
 <section class="hero">
   <img src="images/escudo.png" alt="Escudo oficial FFCH" class="hero-crest" />
   <div class="hero-text">
-    <h1>Tabla de posiciones</h1>
+    <h1>Tabla de posiciones {{ activeYear() }}</h1>
     <p>Puntaje y TDP actualizados de la liga FFCH.</p>
   </div>
   <img src="images/marito-mascota.png" alt="Marito, la mascota de la FFCH" class="hero-mascot" />

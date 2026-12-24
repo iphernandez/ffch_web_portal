@@ -6,6 +6,7 @@ import { RemoteSyncService } from '../../core/services/remote-sync.service';
 import { FfchData } from '../../core/models/ffch-data.model';
 import { Player } from '../../core/models/player.model';
 import { WeeklyRecord } from '../../core/models/weekly-record.model';
+import { recordSeasonYear, seasonYearForDate } from '../../core/utils/season-year';
 
 interface CaptureRow {
   player: Player;
@@ -64,6 +65,8 @@ export class WeeklyCaptureComponent {
     const fecha = this.selectedFecha();
     const players = await this.store.players.filter((p) => p.activo).sortBy('posicion');
     const existing = await this.store.weeklyRecords.where('fecha').equals(fecha).toArray();
+    const config = await this.store.getSeasonConfig();
+    const seasonYear = existing.length ? recordSeasonYear(existing[0]) : seasonYearForDate(fecha, config);
     const byPlayer = new Map(existing.map((r) => [r.playerId, r]));
     const pago = this.isPagoSeason(fecha);
 
@@ -75,6 +78,7 @@ export class WeeklyCaptureComponent {
           id: `${player.id}-${fecha}`,
           playerId: player.id,
           fecha,
+          seasonYear,
           rsvp: null,
           jugo: null,
           sede: null,
@@ -90,10 +94,18 @@ export class WeeklyCaptureComponent {
     if (!this.isAdmin) return;
     await this.store.weeklyRecords.put(row.record);
     await this.loadFechas();
-    await this.pushToFirestore((data) => ({
-      ...data,
-      weeklyRecords: [...data.weeklyRecords.filter((r) => r.id !== row.record.id), row.record]
-    }));
+    let sharedRecord = row.record;
+    const synced = await this.pushToFirestore((data) => {
+      const existing = data.weeklyRecords.find((record) => record.id === row.record.id)
+        ?? data.weeklyRecords.find((record) => record.fecha === row.record.fecha);
+      const seasonYear = existing ? recordSeasonYear(existing) : seasonYearForDate(row.record.fecha, data.seasonConfig);
+      sharedRecord = { ...row.record, seasonYear };
+      return { ...data, weeklyRecords: [...data.weeklyRecords.filter((record) => record.id !== row.record.id), sharedRecord] };
+    });
+    if (synced) {
+      row.record = sharedRecord;
+      await this.store.weeklyRecords.put(sharedRecord);
+    }
   }
 
   async deleteRow(row: CaptureRow): Promise<void> {
@@ -131,7 +143,7 @@ export class WeeklyCaptureComponent {
   }
 
   /** Local edits are mirrored to the shared Firestore data right away so other devices can sync them. */
-  private async pushToFirestore(change: (data: FfchData) => FfchData): Promise<void> {
+  private async pushToFirestore(change: (data: FfchData) => FfchData): Promise<boolean> {
     try {
       const version = await this.remoteSync.update(change);
       this.syncMessage.set(
@@ -139,9 +151,11 @@ export class WeeklyCaptureComponent {
           ? 'Todavía no hay datos en Firestore; usa "Guardar cambios en Firestore" en Ajustes.'
           : ''
       );
+      return version !== null;
     } catch (error) {
       console.error('No se pudo guardar la captura en Firestore:', error);
       this.syncMessage.set('Guardado solo en este dispositivo: no se pudo guardar en Firestore.');
+      return false;
     }
   }
 }

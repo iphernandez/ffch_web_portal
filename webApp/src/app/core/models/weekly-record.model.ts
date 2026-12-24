@@ -4,6 +4,7 @@ export interface WeeklyRecord {
   playerId: string;
   /** ISO date string (yyyy-MM-dd) identifying the fecha/match date. */
   fecha: string;
+  seasonYear?: number;
   /** Confirmed via the WhatsApp poll ("Convocado" in the original spreadsheet). */
   rsvp: boolean | null;
   /** Actually played that date. */

@@ -15,7 +15,6 @@
         <th>WA Número</th>
         <th>Activo</th>
         <th>Socio Fundador</th>
-        <th>Sede temp. anterior</th>
         <th></th>
       </tr>
     </thead>
@@ -28,7 +27,6 @@
           <td><input type="text" [(ngModel)]="player.wanumber" (change)="updatePlayer(player)" [disabled]="!isAdmin" /></td>
           <td><input type="checkbox" [(ngModel)]="player.activo" (change)="updatePlayer(player)" [disabled]="!isAdmin" /></td>
           <td><input type="checkbox" [(ngModel)]="player.socioFundador" (change)="updatePlayer(player)" [disabled]="!isAdmin" /></td>
-          <td><input type="checkbox" [(ngModel)]="player.sedeTemporadaAnterior" (change)="updatePlayer(player)" [disabled]="!isAdmin" /></td>
           <td>@if (isAdmin) { <button type="button" (click)="removePlayer(player)">Eliminar</button> }</td>
         </tr>
       }
@@ -42,7 +40,6 @@
       <input type="text" name="bullying" placeholder="Apodo" [(ngModel)]="newPlayer.bullying" />
       <input type="text" name="wanumber" placeholder="WA número" [(ngModel)]="newPlayer.wanumber" />
       <label><input type="checkbox" name="socioFundador" [(ngModel)]="newPlayer.socioFundador" /> Socio Fundador</label>
-      <label><input type="checkbox" name="sedeTemporadaAnterior" [(ngModel)]="newPlayer.sedeTemporadaAnterior" /> Sede temp. anterior</label>
       <button type="submit">Agregar</button>
     </form>
   }

@@ -8,11 +8,11 @@
   <label>
     Fecha:
     <select [ngModel]="selectedFecha()" (ngModelChange)="onFechaChange($event)">
-      @for (fecha of fechas(); track fecha) {
-        <option [value]="fecha">{{ fecha }}</option>
-      }
       @if (!fechas().includes(selectedFecha())) {
         <option [value]="selectedFecha()">{{ selectedFecha() }} (nueva)</option>
+      }
+      @for (fecha of fechas(); track fecha) {
+        <option [value]="fecha">{{ fecha }}</option>
       }
     </select>
   </label>

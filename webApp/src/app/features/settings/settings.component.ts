@@ -5,6 +5,8 @@ import { DataStoreService } from '../../core/services/data-store.service';
 import { RemoteSyncService } from '../../core/services/remote-sync.service';
 import { CsvImportService } from '../../core/services/csv-import.service';
 import { FfchData } from '../../core/models/ffch-data.model';
+import { SeasonArchive } from '../../core/models/season-archive.model';
+import { SeasonArchiveService } from '../../core/services/season-archive.service';
 import {
   EVENT_CATEGORIES,
   EventAnswers,
@@ -118,7 +120,8 @@ export class SettingsComponent {
     private readonly csvImport: CsvImportService,
     private readonly events: EventService,
     private readonly report: EventReportService,
-    private readonly auth: AuthService
+    private readonly auth: AuthService,
+    private readonly seasonArchives: SeasonArchiveService
   ) {
     void this.loadEvents();
   }
@@ -437,23 +440,32 @@ export class SettingsComponent {
   }
 
   async exportJson(): Promise<void> {
-    const data = await this.store.exportAll();
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'ffch-puntuacion.json';
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const [data, seasonArchives] = await Promise.all([this.store.exportAll(), this.seasonArchives.listArchives()]);
+      const blob = new Blob([JSON.stringify({ ...data, seasonArchives }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ffch-puntuacion.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      this.notify('backup', 'No se pudo descargar el respaldo completo. Comprueba la conexión e inténtalo de nuevo.');
+    }
   }
 
   async importJsonFile(event: Event): Promise<void> {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
-    const text = await file.text();
-    const data = JSON.parse(text) as FfchData;
-    await this.store.importAll(data);
-    this.notify('backup', 'Datos importados desde archivo JSON.');
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text) as FfchData & { seasonArchives?: SeasonArchive[] };
+      if (data.seasonArchives) await this.seasonArchives.restoreArchives(data.seasonArchives);
+      await this.store.importAll(data);
+      this.notify('backup', 'Datos importados desde archivo JSON.');
+    } catch (error) {
+      this.notify('backup', this.errorMessage(error));
+    }
   }
 
   async importCsv(puntosInput: HTMLInputElement, tdpInput: HTMLInputElement): Promise<void> {
