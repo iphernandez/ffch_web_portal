@@ -127,7 +127,7 @@ export class RosterComponent {
       ...data,
       // The remote rating wins: the team balancer owns it and this device's copy may be stale.
       players: data.players.some((p) => p.id === updated.id)
-        ? data.players.map((p) => (p.id === updated.id ? { ...updated, rating: p.rating ?? updated.rating } : p))
+        ? data.players.map((p) => (p.id === updated.id ? { ...updated, rating: p.rating ?? updated.rating, sedeTemporadaAnterior: p.sedeTemporadaAnterior } : p))
         : [...data.players, updated]
     }));
   }

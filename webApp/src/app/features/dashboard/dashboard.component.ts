@@ -6,6 +6,8 @@ import { DataStoreService } from '../../core/services/data-store.service';
 import { EventService } from '../../core/services/event.service';
 import { ScoringService, PlayerScoreSummary } from '../../core/services/scoring.service';
 import { TeamBalancerService } from '../../core/services/team-balancer.service';
+import { RemoteSyncService } from '../../core/services/remote-sync.service';
+import { recordSeasonYear } from '../../core/utils/season-year';
 
 interface StandingRow {
   playerId: string;
@@ -27,6 +29,8 @@ const ANNOUNCEMENTS_COLLAPSED_KEY = 'ffch.announcements.collapsed';
 })
 export class DashboardComponent {
   readonly loading = signal(true);
+  readonly activeYear = signal(new Date().getFullYear());
+  readonly syncWarning = signal('');
   readonly rows = signal<StandingRow[]>([]);
   readonly sortedRows = computed(() => [...this.rows()].sort((a, b) => b.summary.puntos - a.summary.puntos));
 
@@ -53,7 +57,8 @@ export class DashboardComponent {
     private readonly store: DataStoreService,
     private readonly scoring: ScoringService,
     private readonly balancer: TeamBalancerService,
-    private readonly events: EventService
+    private readonly events: EventService,
+    private readonly remoteSync: RemoteSyncService
   ) {
     void this.load();
     void this.loadAnnouncements();
@@ -86,15 +91,46 @@ export class DashboardComponent {
 
   async load(): Promise<void> {
     this.loading.set(true);
-    const [players, weeklyRecords, tdpHistory, seasonConfig] = await Promise.all([
+    const [localPlayers, localRecords, localHistory, localConfig, remote, baseVersion] = await Promise.all([
       this.store.players.toArray(),
       this.store.weeklyRecords.toArray(),
       this.store.tdpHistory.toArray(),
-      this.store.getSeasonConfig()
+      this.store.getSeasonConfig(),
+      this.remoteSync.pull().catch(() => {
+        this.syncWarning.set('No se pudo consultar Firestore; se muestran los datos de este dispositivo.');
+        return null;
+      }),
+      this.remoteSync.getBaseVersion()
     ]);
 
+    const shared = remote && (remote.data.seasonConfig.activeYear ?? 0) >= (localConfig.activeYear ?? 0)
+      && ((remote.data.seasonConfig.activeYear ?? 0) > (localConfig.activeYear ?? 0) || remote.version > (baseVersion ?? -1))
+      ? remote.data : null;
+    if (shared) this.syncWarning.set('Se muestran datos compartidos más recientes; los cambios locales pendientes no aparecen.');
+    const players = shared?.players ?? localPlayers;
+    const weeklyRecords = shared?.weeklyRecords ?? localRecords;
+    const tdpHistory = shared?.tdpHistory ?? localHistory;
+    const seasonConfig = shared?.seasonConfig ?? localConfig;
+
     const activePlayers = players.filter((p) => p.activo);
+    const activeYear = Math.max(new Date().getFullYear(), seasonConfig.activeYear ?? 0);
+    this.activeYear.set(activeYear);
+    const currentYearRecords = weeklyRecords.filter((record) => recordSeasonYear(record) === activeYear);
     const summaries = new Map(
+      activePlayers.map((player) => [
+        player.id,
+        this.scoring.summarizePlayer(
+          player.id,
+          currentYearRecords,
+          tdpHistory,
+          seasonConfig.weights,
+          player.sedeTemporadaAnterior,
+          seasonConfig.ptsTemporadaAnteriorIncludedInSum,
+          player.socioFundador
+        )
+      ])
+    );
+    const ratingPoints = new Map(
       activePlayers.map((player) => [
         player.id,
         this.scoring.summarizePlayer(
@@ -105,10 +141,10 @@ export class DashboardComponent {
           player.sedeTemporadaAnterior,
           seasonConfig.ptsTemporadaAnteriorIncludedInSum,
           player.socioFundador
-        )
+        ).puntos
       ])
     );
-    const maxPoints = Math.max(0, ...Array.from(summaries.values(), (s) => s.puntos));
+    const maxPoints = Math.max(0, ...ratingPoints.values());
 
     const rows: StandingRow[] = activePlayers.map((player) => {
       const summary = summaries.get(player.id)!;
@@ -118,7 +154,7 @@ export class DashboardComponent {
         galactico: player.galactico,
         bullying: player.bullying,
         summary,
-        rating: player.rating ?? this.balancer.toRatingFromPoints(summary.puntos, maxPoints || 1)
+        rating: player.rating ?? this.balancer.toRatingFromPoints(ratingPoints.get(player.id)!, maxPoints || 1)
       };
     });
 

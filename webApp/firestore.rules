@@ -61,6 +61,18 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /seasonArchives/{year} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+
+      match /players/{playerId} {
+        allow read: if isSignedIn();
+        allow create: if isAdmin();
+        allow update, delete: if false;
+      }
+    }
+
     // Pointer to the single enabled event ({ eventId: string | null }); null hides the registration page.
     match /meta/activeEvent {
       allow get: if isSignedIn();

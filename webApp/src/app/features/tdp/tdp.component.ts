@@ -8,8 +8,10 @@ import { AuthService } from '../../core/services/auth.service';
 import { DataStoreService } from '../../core/services/data-store.service';
 import { EventService } from '../../core/services/event.service';
 import { RemoteSyncService } from '../../core/services/remote-sync.service';
-import { ScoringService } from '../../core/services/scoring.service';
+import { ScoringService, WeeklyScore } from '../../core/services/scoring.service';
 import { FfchData } from '../../core/models/ffch-data.model';
+import { SeasonArchive } from '../../core/models/season-archive.model';
+import { SeasonArchiveService } from '../../core/services/season-archive.service';
 
 const TDP_CATEGORIES: Array<{ value: TdpHistoryCategory; label: string }> = [
   { value: 'anualidad', label: 'Año (Anualidad)' },
@@ -40,6 +42,9 @@ export class TdpComponent {
   readonly tdpValues = signal<Record<string, number>>({});
   readonly eventSyncMessage = signal('');
   readonly syncMessage = signal('');
+  readonly archives = signal<SeasonArchive[]>([]);
+  readonly archiveMessage = signal('');
+  readonly closingYear = signal(false);
   year = new Date().getFullYear();
 
   private history: TdpHistoryEntry[] = [];
@@ -49,9 +54,11 @@ export class TdpComponent {
     private readonly scoring: ScoringService,
     private readonly auth: AuthService,
     private readonly events: EventService,
-    private readonly remoteSync: RemoteSyncService
+    private readonly remoteSync: RemoteSyncService,
+    private readonly seasonArchives: SeasonArchiveService
   ) {
     void this.load();
+    void this.loadArchives();
   }
 
   get isAdmin(): boolean {
@@ -60,13 +67,23 @@ export class TdpComponent {
 
   async load(): Promise<void> {
     const pendingFromEvents = await this.syncEventAttendance();
-    const [players, seasonConfig, history] = await Promise.all([
+    const [localPlayers, localConfig, localHistory, remote, baseVersion] = await Promise.all([
       this.store.players.orderBy('posicion').toArray(),
       this.store.getSeasonConfig(),
-      this.store.tdpHistory.toArray()
+      this.store.tdpHistory.toArray(),
+      this.remoteSync.pull().catch(() => null),
+      this.remoteSync.getBaseVersion()
     ]);
+    const shared = remote && (remote.data.seasonConfig.activeYear ?? 0) >= (localConfig.activeYear ?? 0)
+      && ((remote.data.seasonConfig.activeYear ?? 0) > (localConfig.activeYear ?? 0) || remote.version > (baseVersion ?? -1))
+      ? remote.data : null;
+    const players = shared ? [...shared.players].sort((first, second) => first.posicion - second.posicion) : localPlayers;
+    const seasonConfig = shared?.seasonConfig ?? localConfig;
+    const history = shared?.tdpHistory ?? localHistory;
+    if (shared) this.syncMessage.set('Se muestran datos compartidos más recientes; los cambios locales pendientes no aparecen. Sincroniza antes de cerrar otro año.');
     this.players.set(players);
     this.seasonConfig.set(seasonConfig);
+    this.year = Math.max(new Date().getFullYear(), seasonConfig.activeYear ?? 0);
     const merged = new Map(history.map((entry) => [entry.id, entry]));
     for (const entry of pendingFromEvents) merged.set(entry.id, entry);
     this.history = [...merged.values()];
@@ -96,6 +113,39 @@ export class TdpComponent {
     this.refreshYearParticipation();
   }
 
+  get selectedArchive(): SeasonArchive | undefined {
+    return this.archives().find((archive) => archive.year === this.year);
+  }
+
+  async loadArchives(): Promise<void> {
+    try {
+      this.archives.set(await this.seasonArchives.listArchives());
+      this.archiveMessage.set('');
+    } catch {
+      this.archiveMessage.set('No se pudo cargar el historial de años.');
+    }
+  }
+
+  async beginNextYear(): Promise<void> {
+    if (!this.isAdmin || this.closingYear()) return;
+    const year = this.year;
+    const confirmed = confirm(`¿Cerrar ${year} y comenzar ${year + 1}? Se guardarán los puntos y las capturas con el TDP y las sedes actuales. Al adelantar el año se desmarcan las sedes para configurarlas de nuevo. Si el año ya cambió, no se borrarán las sedes ni las capturas actuales.`);
+    if (!confirmed) return;
+    this.closingYear.set(true);
+    try {
+      await this.events.applyRegistrationsToTdp();
+      const nextYear = await this.seasonArchives.closeYear(year);
+      await this.load();
+      this.setYear(nextYear);
+      await this.loadArchives();
+      this.syncMessage.set(`Año ${year} cerrado. Año activo: ${nextYear}.`);
+    } catch (error) {
+      this.syncMessage.set(error instanceof Error ? error.message : 'No se pudo cerrar el año.');
+    } finally {
+      this.closingYear.set(false);
+    }
+  }
+
   async saveParticipation(player: Player, category: TdpHistoryCategory, participated: boolean): Promise<void> {
     if (!this.isAdmin) return;
     const entry: TdpHistoryEntry = {
@@ -118,6 +168,17 @@ export class TdpComponent {
     }));
   }
 
+  async savePreviousSeasonHost(player: Player, hosted: boolean): Promise<void> {
+    if (!this.isAdmin) return;
+    const updated = { ...player, sedeTemporadaAnterior: hosted };
+    await this.store.players.put(updated);
+    this.players.update((players) => players.map((item) => item.id === player.id ? updated : item));
+    await this.pushToFirestore((data) => ({
+      ...data,
+      players: data.players.map((item) => item.id === player.id ? { ...item, sedeTemporadaAnterior: hosted } : item)
+    }));
+  }
+
   async saveWeight(category: TdpCategory, percent: number): Promise<void> {
     if (!this.isAdmin) return;
     const config = this.seasonConfig();
@@ -127,7 +188,10 @@ export class TdpComponent {
     this.seasonConfig.set(updatedConfig);
     this.recalculateTdp();
     await this.store.saveSeasonConfig(updatedConfig);
-    await this.pushToFirestore((data) => ({ ...data, seasonConfig: updatedConfig }));
+    await this.pushToFirestore((data) => ({
+      ...data,
+      seasonConfig: { ...data.seasonConfig, weights: { ...data.seasonConfig.weights, [category]: percent / 100 } }
+    }));
   }
 
   /** Local edits are mirrored to the shared Firestore data right away so other devices can sync them. */
@@ -147,6 +211,10 @@ export class TdpComponent {
 
   tdpFor(playerId: string): number {
     return this.tdpValues()[playerId] ?? 0;
+  }
+
+  scoreForDate(scores: WeeklyScore[], fecha: string): number {
+    return scores.find((score) => score.fecha === fecha)?.ptosFecha ?? 0;
   }
 
   private refreshYearParticipation(): void {
