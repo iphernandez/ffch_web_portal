@@ -1,14 +1,29 @@
+import { existsSync } from 'fs';
 import pkg from 'whatsapp-web.js';
 const { Client, LocalAuth, MessageMedia } = pkg;
 import qrcode from 'qrcode-terminal';
+
+const browserPath = [
+    process.env.PROGRAMFILES,
+    process.env['PROGRAMFILES(X86)'],
+    process.env.LOCALAPPDATA,
+]
+    .filter(Boolean)
+    .flatMap((base) => [
+        `${base}\\Google\\Chrome\\Application\\chrome.exe`,
+        `${base}\\Microsoft\\Edge\\Application\\msedge.exe`,
+    ])
+    .sort((a, b) => b.endsWith('chrome.exe') - a.endsWith('chrome.exe'))
+    .find((candidate) => existsSync(candidate));
 
 export class WhatsAppHandler {
     constructor() {
         this.client = new Client({
             authStrategy: new LocalAuth(),
             puppeteer: {
+                executablePath: browserPath,
                 headless: false,
-                devtools: true,
+                devtools: false,
                 defaultViewport: null,
                 args: [
                     '--no-first-run',
@@ -198,7 +213,6 @@ export class WhatsAppHandler {
                     const targetPollName = normalize(targetPayload.pollName);
                     const messages = await getRecentMessages(chat, messageLimit);
 
-                    debugger; // Pause here for debugging in the browser console if needed
                     const pollMessage = [...messages]
                         .sort((a, b) => (a.t < b.t ? 1 : -1))
                         .find(
@@ -499,7 +513,7 @@ export class WhatsAppHandler {
                     .finally(resolve);
             });
 
-            this.client.initialize();
+            this.client.initialize().catch(reject);
         });
     }
 
