@@ -8,6 +8,7 @@
   "type": "module",
   "scripts": {
     "start": "node index.js",
+    "mcp": "node mcpServer.js",
     "auto:convocatoria": "node index.js --auto --type convocatoria",
     "auto:invierno": "node index.js --auto --type convocatoria --season Invierno",
     "auto:verano": "node index.js --auto --type convocatoria --season Verano",
@@ -17,7 +18,12 @@
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "qrcode-terminal": "^0.12.0",
-    "whatsapp-web.js": "^1.34.7"
+    "whatsapp-web.js": "^1.34.8",
+    "zod": "^4.6.7"
+  },
+  "allowScripts": {
+    "puppeteer@24.38.0": true
   }
 }
