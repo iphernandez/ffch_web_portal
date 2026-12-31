@@ -20,6 +20,14 @@ Live app: `https://iphernandez.github.io/ffch_web_portal/`
 
 ### Local development
 
+Copy `webApp/.env.example` to `webApp/.env` and fill in the Firebase web app configuration from the
+Firebase console. Use Node.js 26 to match deployment. The npm start, test, build, and watch scripts generate an ignored
+`src/environments/firebase-config.ts` from these values; rerun the script after changing the configuration.
+
+For GitHub Pages, add the six `FIREBASE_*` values from the example as repository Actions secrets before
+deploying. These values are included in the browser bundle and are not private credentials; Firebase Auth,
+Firestore rules, and appropriate API key restrictions enforce access.
+
 ```bash
 cd webApp
 npm install

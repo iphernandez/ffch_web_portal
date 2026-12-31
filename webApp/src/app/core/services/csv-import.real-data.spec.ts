@@ -4,13 +4,13 @@ import { dirname, resolve } from 'node:path';
 import { CsvImportService } from './csv-import.service';
 import { ScoringService } from './scoring.service';
 
-// Runs the importer against the actual source-of-truth CSVs in FFCH_Puntuacion/ (not a synthetic
+// Runs the importer against the actual source-of-truth CSVs in puntuacion/ (not a synthetic
 // fixture) and cross-checks every player's computed TDP against the percentage the original
 // spreadsheet displays, to catch regressions the Rafa-only unit test wouldn't (e.g. players with
 // gaps, the "Socio Fundador" single-flag column, or the trailing Pesos/Reglas/legend rows below
 // the player rows being mistaken for unmatched players).
-describe('CsvImportService against the real FFCH_Puntuacion CSVs', () => {
-  const dataDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../FFCH_Puntuacion');
+describe('CsvImportService against the real puntuacion CSVs', () => {
+  const dataDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../puntuacion');
   const puntosCsv = readFileSync(resolve(dataDir, 'FFCH - Puntuacion - 2026 Puntos.csv'), 'utf8');
   const tdpCsv = readFileSync(resolve(dataDir, 'FFCH - Puntuacion - TDP.csv'), 'utf8');
 
