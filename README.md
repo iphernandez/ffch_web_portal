@@ -21,7 +21,7 @@ Live app: `https://iphernandez.github.io/ffch_web_portal/`
 ### Local development
 
 Copy `webApp/.env.example` to `webApp/.env` and fill in the Firebase web app configuration from the
-Firebase console. Node.js 22 is required. The npm start, test, build, and watch scripts generate an ignored
+Firebase console. Use Node.js 26 to match deployment. The npm start, test, build, and watch scripts generate an ignored
 `src/environments/firebase-config.ts` from these values; rerun the script after changing the configuration.
 
 For GitHub Pages, add the six `FIREBASE_*` values from the example as repository Actions secrets before
