@@ -9,5 +9,5 @@ const docsDirectory = resolve(appRoot, 'public', 'docs');
 await mkdir(docsDirectory, { recursive: true });
 await Promise.all([
   copyFile(resolve(appRoot, 'README.md'), resolve(docsDirectory, 'webapp-readme.md')),
-  copyFile(resolve(repositoryRoot, 'FFCH_Puntuacion', 'README.md'), resolve(docsDirectory, 'ffch-puntuacion-readme.md'))
+  copyFile(resolve(repositoryRoot, 'puntuacion', 'README.md'), resolve(docsDirectory, 'ffch-puntuacion-readme.md'))
 ]);
